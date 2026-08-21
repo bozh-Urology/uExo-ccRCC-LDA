@@ -1,0 +1,6 @@
+"Check","Value"
+"Model","MASS::lda"
+"Features","ICAM1, VCAM1, CD40, CD74, SLC16A1, RHBDF2, TIMP1, ANGPTL2"
+"Training samples","94"
+"Held-out test samples","41"
+"Maximum absolute probability difference: browser equation vs MASS::predict.lda","9.436896e-16"

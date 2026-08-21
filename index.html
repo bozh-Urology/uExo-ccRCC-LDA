@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Research-use-only urinary extracellular-vesicle eight-feature LDA classifier for ccRCC.">
+  <title>uExo-ccRCC LDA</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <p class="eyebrow">RESEARCH-USE-ONLY CLASSIFIER</p>
+      <h1>uExo-ccRCC LDA</h1>
+      <p class="subtitle">Urinary extracellular-vesicle proteomic early-detection classifier</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="warning" aria-label="Research use notice">
+      <strong>Not for clinical diagnosis.</strong> This is a research interface, not a medical device. It must not be used alone to diagnose, screen for, treat, or make patient-management decisions. The displayed value is a model posterior conditioned on the development dataset and its class priors; it is not a population disease risk.
+    </section>
+
+    <section class="card" aria-labelledby="input-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">STEP 1</p>
+          <h2 id="input-title">Enter model-compatible values</h2>
+        </div>
+        <p class="privacy">All calculations run in this browser. No values are uploaded or stored.</p>
+      </div>
+      <p class="lead">Enter one finite <strong>log2 abundance</strong> value for each of the eight features. Do not log-transform again.</p>
+
+      <fieldset class="preflight" id="preflight">
+        <legend>Required compatibility checks</legend>
+        <label><input type="checkbox" data-check> I am entering the exact eight listed features, measured on a compatible urinary extracellular-vesicle proteomic workflow.</label>
+        <label><input type="checkbox" data-check> Values are already log2 transformed and have not been log2 transformed again here.</label>
+        <label><input type="checkbox" data-check> Values were batch-harmonized to the model-compatible pipeline before entry. The development matrix was ComBat-corrected; this page cannot perform ComBat from one sample.</label>
+      </fieldset>
+
+      <form id="prediction-form" novalidate>
+        <div id="input-grid" class="input-grid" aria-live="polite"></div>
+        <div class="actions">
+          <button class="button primary" type="submit">Calculate model posterior</button>
+          <button class="button secondary" type="button" id="reset-button">Clear values</button>
+        </div>
+        <p id="form-message" class="form-message" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="result-card" class="card result-card is-hidden" aria-live="polite" aria-labelledby="result-title">
+      <p class="eyebrow">STEP 2</p>
+      <h2 id="result-title">Research classifier output</h2>
+      <div class="result-layout">
+        <div>
+          <p class="probability-label">Model posterior for the ccRCC class</p>
+          <p id="probability" class="probability">—</p>
+          <div class="probability-track" aria-hidden="true"><div id="probability-bar" class="probability-bar"></div></div>
+          <p id="class-label" class="class-label">—</p>
+        </div>
+        <dl class="result-details">
+          <div><dt>Decision threshold</dt><dd id="threshold-value">—</dd></div>
+          <div><dt>Linear score</dt><dd id="score-value">—</dd></div>
+          <div><dt>Range status</dt><dd id="range-status">—</dd></div>
+        </dl>
+      </div>
+      <div id="range-notice" class="range-notice"></div>
+      <p class="result-note">A class at the fixed 0.50 model threshold is shown only to reproduce the original classifier rule. It is not a clinical conclusion, and it does not replace external validation or clinical assessment.</p>
+    </section>
+
+    <section class="card" aria-labelledby="checks-title">
+      <p class="eyebrow">INPUT QUALITY CONTROL</p>
+      <h2 id="checks-title">Reference-range check</h2>
+      <p class="lead">Each value is standardized with the fixed training-set mean and SD. Inputs outside the observed training range are extrapolations and are visibly flagged; no missing-value imputation is used.</p>
+      <div class="table-scroll"><table id="range-table">
+        <thead><tr><th>Feature</th><th>Entered log2 value</th><th>Training mean ± SD</th><th>Observed training range</th><th>z score</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <details class="card details-card">
+      <summary>Model and validation details</summary>
+      <div id="model-details" class="details-content"></div>
+    </details>
+  </main>
+
+  <footer class="site-footer"><div class="wrap">uExo-ccRCC LDA · Static browser implementation · Research use only</div></footer>
+  <script src="model/uExo_ccRCC_LDA_8_v1.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
