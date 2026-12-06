@@ -29,14 +29,17 @@
       <dl>
         <div><dt>Model</dt><dd>${model.model_type}</dd></div>
         <div><dt>Features</dt><dd>${model.features.join(", ")}</dd></div>
-        <div><dt>Training split</dt><dd>${model.training.training_n} samples (${model.training.training_class_counts.HC} HC; ${model.training.training_class_counts.ccRCC} ccRCC)</dd></div>
-        <div><dt>Evaluation</dt><dd>One fixed stratified 70:30 hold-out split; no external validation</dd></div>
-        <div><dt>Internal test AUC</dt><dd>${fmt(p.AUC)}</dd></div>
+        <div><dt>Development set</dt><dd>${model.training.training_n} samples (${model.training.training_class_counts.HC} HC, ${model.training.training_class_counts.ccRCC} ccRCC)</dd></div>
+        <div><dt>Development out-of-fold ROC AUC</dt><dd>${fmt(model.training.out_of_fold_AUC)}</dd></div>
+        <div><dt>Internal holdout</dt><dd>${p.n} samples (${p.n_HC} HC, ${p.n_ccRCC} ccRCC)</dd></div>
+        <div><dt>Holdout ROC AUC (95% CI)</dt><dd>${fmt(p.AUC)} (${fmt(p.AUC_CI_95[0])}–${fmt(p.AUC_CI_95[1])})</dd></div>
+        <div><dt>Holdout average precision</dt><dd>${fmt(p.AP)}</dd></div>
         <div><dt>Internal accuracy / sensitivity / specificity</dt><dd>${fmt(p.Accuracy)} / ${fmt(p.Sensitivity)} / ${fmt(p.Specificity)}</dd></div>
-        <div><dt>Threshold</dt><dd>${fmt(model.classification_threshold, 2)} (original classifier rule)</dd></div>
+        <div><dt>Decision threshold</dt><dd>${fmt(model.classification_threshold, 6)} (development Youden index)</dd></div>
         <div><dt>Browser vs R verification</dt><dd>Maximum absolute probability difference: ${Number(model.validation.portable_vs_R_max_abs_probability_error).toExponential(2)}</dd></div>
       </dl>
-      <p><strong>Important:</strong> development used a ComBat-corrected urinary-EV matrix. A single sample cannot be independently ComBat-corrected. Incompatible assays, preprocessing, or batches can invalidate model output. ${model.disclaimer}</p>`;
+      <p>${model.training.split} ${model.training.selection} ${model.validation.validation_scope}</p>
+      <p>${model.pre_processing.batch_correction} ${model.pre_processing.missing_values}</p>`;
   }
   fillModelDetails();
 
@@ -108,7 +111,7 @@
     $("#probability").textContent = `${(probability * 100).toFixed(1)}%`;
     $("#probability-bar").style.width = `${probability * 100}%`;
     $("#class-label").textContent = probability >= model.classification_threshold ? "Model class at the fixed threshold: ccRCC" : "Model class at the fixed threshold: HC";
-    $("#threshold-value").textContent = fmt(model.classification_threshold, 2);
+    $("#threshold-value").textContent = fmt(model.classification_threshold, 6);
     $("#score-value").textContent = fmt(score);
     const notice = $("#range-notice");
     if (outside.length) {
@@ -122,7 +125,7 @@
     } else {
       $("#range-status").textContent = "Within observed training ranges";
       notice.className = "range-notice ok";
-      notice.textContent = "All eight values are within the observed training ranges. This check does not establish clinical validity or external generalizability.";
+      notice.textContent = "All entered values are within the observed development ranges.";
     }
     result.scrollIntoView({ behavior: "smooth", block: "start" });
   });

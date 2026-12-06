@@ -1,152 +1,154 @@
 #!/usr/bin/env Rscript
 
-# Export the already fitted, eight-feature LDA as a browser-safe JSON bundle.
-# The browser applies only the training-set centering/scaling saved here.  It
-# deliberately does not try to run ComBat on a single user-entered sample.
-
-options(stringsAsFactors = FALSE)
-
-if (!requireNamespace("jsonlite", quietly = TRUE)) {
-  stop("The jsonlite package is required to export the web model.", call. = FALSE)
+# Run from the repository root with the archived seven-protein analysis directory
+# and its FINAL_log2_MinDet_q001_5113x135.csv as the two arguments.
+suppressPackageStartupMessages(library(MASS))
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 2L) {
+  stop("Usage: Rscript scripts/export_lda_web_model.R <analysis-dir> <frozen-matrix.csv>", call. = FALSE)
 }
+analysis_dir <- args[1]
+matrix_file <- args[2]
+locked <- readRDS(file.path(analysis_dir, "eight_models_locked.rds"))
+recipe <- locked$models[[locked$selected]]
+fit <- recipe$fit
+features <- as.character(locked$features$Gene)
+protein_ids <- as.character(locked$features$Protein_ID)
+center <- recipe$scaler$center
+scale_value <- recipe$scaler$scale
+threshold <- locked$threshold
+classes <- c("HC", "ccRCC")
+expected <- c(TYMP = "P19971", VCAM1 = "P19320", ICAM1 = "P05362", PSMB9 = "P28065",
+              VIM = "P08670", OAS2 = "P29728", PLOD1 = "Q02809")
+stopifnot(identical(locked$selected, "lda"), identical(locked$positive, "ccRCC"),
+          inherits(fit, "lda"), identical(fit$lev, classes),
+          identical(features, names(expected)), identical(protein_ids, unname(expected)),
+          identical(features, colnames(fit$means)), identical(features, names(center)),
+          identical(features, names(scale_value)), all(is.finite(scale_value) & scale_value > 0),
+          length(threshold) == 1L, is.finite(threshold), threshold > 0, threshold < 1)
 
-features <- c("ICAM1", "VCAM1", "CD40", "CD74", "SLC16A1", "RHBDF2", "TIMP1", "ANGPTL2")
-# Keep paths relative.  This intentionally avoids R for Windows locale failures
-# when the parent project resides under a Chinese directory name.
-source_root <- ".."
-output_dir <- "."
-input_file <- file.path(source_root, "input_expression.csv")
-assignment_file <- file.path(source_root, "results", "00_train_test_assignment.csv")
-model_file <- file.path(source_root, "results", "04_fitted_models.rds")
+# The matrix and saved split are used to verify the frozen fit and describe its
+# development ranges. Model coefficients, scaling and threshold come from the fit.
+matrix_hash <- locked$input_sha256$SHA256[locked$input_sha256$input == "expression"]
+stopifnot(identical(unname(matrix_hash), digest::digest(file = matrix_file, algo = "sha256")))
+expr <- as.data.frame(data.table::fread(matrix_file, encoding = "UTF-8", check.names = FALSE))
+rows <- match(protein_ids, expr$Protein_ID)
+stopifnot(identical(names(expr)[1:2], c("Protein_ID", "Gene")), !anyDuplicated(expr$Protein_ID),
+          !anyNA(rows), identical(expr$Gene[rows], features))
+x <- t(as.matrix(expr[rows, -(1:2), drop = FALSE]))
+colnames(x) <- features
+development_ids <- locked$development_ids
+dev_x <- x[development_ids, , drop = FALSE]
+stopifnot(!anyDuplicated(rownames(x)), !anyDuplicated(development_ids), all(is.finite(x)),
+          nrow(dev_x) == fit$N, max(abs(colMeans(dev_x) - center)) < 1e-10,
+          max(abs(apply(dev_x, 2, sd) - scale_value)) < 1e-10)
 
-for (file in c(input_file, assignment_file, model_file)) {
-  if (!file.exists(file)) stop("Missing source file: ", file, call. = FALSE)
+# For a binary LDA, the posterior log odds are affine on the standardized scale.
+# Evaluate the origin and each unit vector to recover that equation from MASS.
+posterior <- function(z) as.numeric(predict(fit, z)$posterior[, "ccRCC"])
+basis <- rbind(rep(0, length(features)), diag(length(features)))
+colnames(basis) <- features
+log_odds <- qlogis(posterior(basis))
+intercept <- log_odds[1]
+coefficient <- log_odds[-1] - intercept
+z <- sweep(sweep(x, 2, center, "-"), 2, scale_value, "/")
+portable <- drop(plogis(intercept + z %*% coefficient))
+r_error <- max(abs(portable - posterior(z)))
+
+read_audit <- function(name) {
+  con <- unz(file.path(analysis_dir, "ML_validation_details.zip"), name, open = "r")
+  on.exit(close(con))
+  utils::read.delim(con, check.names = FALSE)
 }
+# The final fit reproduces the apparent development predictions. The archived
+# development OOF scores belong to the CV fits and supply the model-selection AUC.
+apparent <- read_audit("development_apparent.tsv")
+apparent <- apparent[apparent$model == "lda", ]
+winner <- read_audit("winner_predictions.tsv")
+hold <- winner[winner$stage == "Internal_holdout" & winner$model == "lda", ]
+oof <- winner[winner$stage == "Development_OOF" & winner$model == "lda", ]
+reference <- rbind(apparent[, c("sample_id", "prob_ccRCC")], hold[, c("sample_id", "prob_ccRCC")])
+stopifnot(!anyDuplicated(reference$sample_id), setequal(reference$sample_id, rownames(x)),
+          setequal(apparent$sample_id, development_ids), setequal(oof$sample_id, development_ids),
+          !any(hold$sample_id %in% development_ids))
+archive_error <- max(abs(portable[reference$sample_id] - reference$prob_ccRCC))
+hold_calls <- ifelse(portable[hold$sample_id] >= threshold, "ccRCC", "HC")
+stopifnot(r_error < 1e-10, archive_error < 1e-10, all(hold_calls == hold$predicted))
 
-read_csv <- function(path) utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE,
-                                           fileEncoding = "UTF-8", encoding = "UTF-8")
-logit <- function(p) log(p / (1 - p))
-sigmoid <- function(x) ifelse(x >= 0, 1 / (1 + exp(-x)), exp(x) / (1 + exp(x)))
+performance <- utils::read.csv(file.path(analysis_dir, "model_performance.csv"), fileEncoding = "UTF-8-BOM")
+selected <- performance[performance$model == "lda" & performance$selected, ]
+h <- selected[selected$stage == "Internal_holdout", ]
+d <- selected[selected$stage == "Development_OOF", ]
+cm <- table(factor(hold$group, levels = classes), factor(hold_calls, levels = classes))
+stopifnot(nrow(h) == 1L, nrow(d) == 1L, h$n == nrow(hold), d$n == nrow(dev_x),
+          d$rank_by_development_AUC == 1L, max(abs(c(h$threshold, d$threshold) - threshold)) < 1e-15,
+          all(as.integer(cm) == c(h$TN, h$FN, h$FP, h$TP)))
 
-expr <- read_csv(input_file)
-expr$Gene <- toupper(trimws(as.character(expr$Gene)))
-sample_ids <- setdiff(names(expr), "Gene")
-assignment <- read_csv(assignment_file)
-if (!identical(sample_ids, assignment$Sample)) stop("Saved sample assignment does not match the source expression file.", call. = FALSE)
-if (!all(features %in% expr$Gene)) stop("At least one fixed feature is absent.", call. = FALSE)
-
-raw_x <- as.data.frame(t(as.matrix(expr[match(features, expr$Gene), sample_ids, drop = FALSE])), check.names = FALSE)
-colnames(raw_x) <- features
-for (feature in features) raw_x[[feature]] <- as.numeric(raw_x[[feature]])
-if (any(!is.finite(as.matrix(raw_x)))) stop("Source model features contain non-finite values.", call. = FALSE)
-
-train_idx <- which(assignment$Split == "Train")
-if (length(train_idx) == 0L) stop("No training samples found.", call. = FALSE)
-train_raw <- raw_x[train_idx, , drop = FALSE]
-center <- vapply(train_raw, mean, numeric(1))
-scale_value <- vapply(train_raw, stats::sd, numeric(1))
-if (any(!is.finite(scale_value)) || any(scale_value <= 0)) stop("Invalid training-set standard deviations.", call. = FALSE)
-
-fits <- readRDS(model_file)
-lda_fit <- fits[["LDA"]]
-if (is.null(lda_fit) || !inherits(lda_fit, "lda")) stop("The saved LDA fit is unavailable.", call. = FALSE)
-if (!identical(lda_fit$lev, c("HC", "ccRCC"))) stop("Unexpected LDA class order.", call. = FALSE)
-
-# Recover the exact binary posterior log-odds on the standardized scale.  LDA
-# is linear on this scale, so a zero vector plus each unit basis vector defines
-# the intercept and all eight coefficients without approximating the R model.
-zero <- as.data.frame(as.list(stats::setNames(rep(0, length(features)), features)), check.names = FALSE)
-predict_probability <- function(x) as.numeric(MASS:::predict.lda(lda_fit, newdata = x)$posterior[, "ccRCC"])
-intercept <- logit(predict_probability(zero))
-coefficient <- vapply(features, function(feature) {
-  basis <- zero
-  basis[[feature]] <- 1
-  logit(predict_probability(basis)) - intercept
-}, numeric(1))
-
-all_standardized <- sweep(sweep(as.matrix(raw_x), 2, center, "-"), 2, scale_value, "/")
-portable_score <- as.numeric(intercept + all_standardized %*% coefficient[features])
-portable_probability <- sigmoid(portable_score)
-r_probability <- predict_probability(as.data.frame(all_standardized, check.names = FALSE))
-max_abs_error <- max(abs(portable_probability - r_probability))
-if (!is.finite(max_abs_error) || max_abs_error > 1e-10) {
-  stop("Portable model does not reproduce MASS::predict.lda; maximum absolute error = ", format(max_abs_error, scientific = TRUE), call. = FALSE)
-}
-
-feature_reference <- lapply(features, function(feature) {
-  values <- train_raw[[feature]]
-  list(
-    symbol = feature,
-    training_mean = unname(center[[feature]]),
-    training_sd = unname(scale_value[[feature]]),
-    observed_min = unname(min(values)),
-    observed_max = unname(max(values)),
-    reference_p01 = unname(stats::quantile(values, 0.01, names = FALSE)),
-    reference_p99 = unname(stats::quantile(values, 0.99, names = FALSE))
-  )
-})
-names(feature_reference) <- features
-
-performance_file <- file.path(source_root, "results", "01_eight_model_test_performance.csv")
-performance <- read_csv(performance_file)
-lda_performance <- performance[performance$Model == "LDA", , drop = FALSE]
-if (nrow(lda_performance) != 1L) stop("Could not locate the LDA test-set performance row.", call. = FALSE)
+feature_reference <- setNames(lapply(seq_along(features), function(i) {
+  values <- dev_x[, i]
+  list(symbol = features[i], protein_id = protein_ids[i], training_mean = unname(center[i]),
+       training_sd = unname(scale_value[i]), observed_min = min(values), observed_max = max(values),
+       reference_p01 = unname(quantile(values, 0.01)), reference_p99 = unname(quantile(values, 0.99)))
+}), features)
 
 bundle <- list(
   schema_version = "1.0.0",
-  model_id = "uExo-ccRCC-LDA-8-v1",
+  model_id = "uExo-ccRCC-LDA-7-v1",
   model_type = "Linear discriminant analysis (binary)",
-  target_class = "ccRCC",
-  reference_class = "HC",
-  input_scale = "log2 abundance after the same pre-analytic and batch-harmonization workflow used for model development",
+  target_class = "ccRCC", reference_class = "HC",
+  input_scale = "Urinary EV log2 LFQ abundance on the scale of the frozen MinDet matrix.",
   pre_processing = list(
-    user_input = "Enter one finite log2 value for every listed feature. Do not log-transform again.",
-    model_standardization = "z = (input - training_mean) / training_sd; training parameters are fixed and never recalculated from the user input.",
-    batch_correction = "The development matrix was ComBat-corrected before model fitting. ComBat cannot be validly estimated from one entered sample; the submitted values must already be harmonized to the model-compatible pipeline.",
-    missing_values = "No missing-value imputation is performed.",
-    range_policy = "A probability is calculated for finite inputs, but values outside the observed training range are explicitly flagged as extrapolation and have no validated interpretation."
+    user_input = "Enter one finite, preprocessed log2 abundance for each of the seven proteins.",
+    model_standardization = "z = (input - development mean) / development SD",
+    batch_correction = "The development workflow adjusted log2 LFQ values for estimable batch effects with limma while preserving disease group.",
+    missing_values = "The archived matrix used sample-wise MinDet at the 1st percentile after batch adjustment. The interface requires complete inputs.",
+    range_policy = "Values outside the observed development range are flagged as extrapolations."
   ),
-  features = features,
-  feature_reference = feature_reference,
-  linear_predictor = list(
-    scale = "training-standardized feature scale",
-    intercept = unname(intercept),
-    coefficients = as.list(unname(coefficient[features])),
-    coefficient_feature_order = features,
-    posterior = "P(ccRCC) = 1 / (1 + exp(-linear_predictor))"
-  ),
-  class_priors = as.list(unname(lda_fit$prior[c("HC", "ccRCC")])),
-  class_prior_order = c("HC", "ccRCC"),
-  training = list(
-    training_n = length(train_idx),
-    training_class_counts = as.list(table(factor(assignment$Group[train_idx], levels = c("HC", "ccRCC")))),
-    split = "One fixed stratified 70:30 train/test split; seed 20260822.",
-    development_matrix = "ComBat-corrected urinary extracellular-vesicle expression matrix"
-  ),
-  held_out_test_performance = as.list(lda_performance[1, c("AUC", "Accuracy", "Sensitivity", "Specificity", "Precision", "F1")]),
-  classification_threshold = 0.5,
-  validation = list(
-    validation_scope = "Internal held-out test split only; no external clinical validation.",
-    portable_vs_R_max_abs_probability_error = unname(max_abs_error),
-    verification_samples = nrow(raw_x)
-  ),
-  disclaimer = "Research-use only. This classifier is not a medical device and must not be used alone to diagnose, screen for, treat, or make patient-management decisions. The displayed value is a model posterior conditioned on the development data and its class priors, not a population disease risk."
+  features = features, feature_reference = feature_reference,
+  linear_predictor = list(scale = "development-standardized feature scale", intercept = intercept,
+                          coefficients = unname(coefficient), coefficient_feature_order = features,
+                          posterior = "P(ccRCC) = 1 / (1 + exp(-linear_predictor))"),
+  class_priors = unname(fit$prior[classes]), class_prior_order = classes,
+  training = list(training_n = fit$N, training_class_counts = as.list(fit$counts[classes]),
+                  split = sprintf("Stratified 70:30 development / internal holdout split (seed %d).", locked$seed),
+                  development_matrix = "Batch-adjusted log2 urinary EV LFQ with MinDet (q = 0.01).",
+                  selection = "Eight classifiers were compared by participant-level mean out-of-fold predictions across three repeats of nested cross-validation.",
+                  out_of_fold_AUC = d$ROC_AUC),
+  held_out_test_performance = list(n = h$n, n_HC = h$n_HC, n_ccRCC = h$n_ccRCC,
+                                   AUC = h$ROC_AUC, AUC_CI_95 = c(h$ROC_AUC_CI_low, h$ROC_AUC_CI_high),
+                                   AP = h$PR_AP, Accuracy = h$accuracy, Sensitivity = h$sensitivity,
+                                   Specificity = h$specificity, Precision = h$TP / (h$TP + h$FP),
+                                   F1 = 2 * h$TP / (2 * h$TP + h$FP + h$FN),
+                                   TN = h$TN, FP = h$FP, FN = h$FN, TP = h$TP),
+  classification_threshold = threshold,
+  threshold_selection = "Maximum Youden index on development out-of-fold predictions. Assign ccRCC when the posterior meets or exceeds the locked threshold.",
+  validation = list(validation_scope = "Exploratory internal validation. Protein selection and upstream batch adjustment used the full cohort, including holdout participants.",
+                    portable_vs_R_max_abs_probability_error = r_error,
+                    portable_vs_archived_max_abs_probability_error = archive_error,
+                    verification_samples = nrow(x)),
+  disclaimer = "Research use only. The posterior depends on the development cohort and its class priors. Clinical utility requires independent validation."
 )
 
-dir.create(file.path(output_dir, "model"), recursive = TRUE, showWarnings = FALSE)
-dir.create(file.path(output_dir, "validation"), recursive = TRUE, showWarnings = FALSE)
-model_json <- jsonlite::toJSON(bundle, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null")
-writeLines(model_json, file.path(output_dir, "model", "uExo_ccRCC_LDA_8_v1.json"), useBytes = TRUE)
-# A JS wrapper allows the page to work from a local file path as well as from
-# GitHub Pages, where fetch() is not required to load the model bundle.
-writeLines(c("window.UEXO_LDA_MODEL =", model_json, ";"),
-           file.path(output_dir, "model", "uExo_ccRCC_LDA_8_v1.js"), useBytes = TRUE)
+dir.create("model", showWarnings = FALSE)
+dir.create("validation", showWarnings = FALSE)
+prefix <- file.path("model", "uExo_ccRCC_LDA_7_v1")
+json <- jsonlite::toJSON(bundle, auto_unbox = TRUE, pretty = TRUE, digits = 17)
+writeLines(json, paste0(prefix, ".json"), useBytes = TRUE)
+writeLines(c("window.UEXO_LDA_MODEL =", json, ";"), paste0(prefix, ".js"), useBytes = TRUE)
 
-validation_report <- data.frame(
-  Check = c("Model", "Features", "Training samples", "Held-out test samples", "Maximum absolute probability difference: browser equation vs MASS::predict.lda"),
-  Value = c("MASS::lda", paste(features, collapse = ", "), length(train_idx), sum(assignment$Split == "Test"), format(max_abs_error, scientific = TRUE)),
-  stringsAsFactors = FALSE
-)
-utils::write.csv(validation_report, file.path(output_dir, "validation", "export_validation.csv"), row.names = FALSE, fileEncoding = "UTF-8")
-cat("Exported model/uExo_ccRCC_LDA_8_v1.json\n")
-cat("Maximum absolute probability error versus MASS::predict.lda:", format(max_abs_error, scientific = TRUE), "\n")
+# Keep the native R model compatible with predict_locked() from the analysis.
+native <- locked[c("selected", "threshold", "positive", "score_scale")]
+native$features <- data.frame(Gene = features, Protein_ID = protein_ids)
+native$models <- list(lda = recipe)
+saveRDS(native, paste0(prefix, ".rds"), version = 3)
+
+checks <- c(Model = bundle$model_id, Features = paste(features, collapse = ", "),
+            "Development samples" = nrow(dev_x), "Internal holdout samples" = nrow(hold),
+            "Locked threshold" = sprintf("%.17g", threshold), "Development OOF ROC AUC" = d$ROC_AUC,
+            "Internal holdout ROC AUC" = h$ROC_AUC, "Internal holdout AP" = h$PR_AP,
+            "Holdout TN / FP / FN / TP" = paste(c(h$TN, h$FP, h$FN, h$TP), collapse = " / "),
+            "Verification samples" = nrow(x), "Maximum probability difference vs MASS" = format(r_error, scientific = TRUE),
+            "Maximum probability difference vs archived predictions" = format(archive_error, scientific = TRUE))
+utils::write.csv(data.frame(Check = names(checks), Value = unname(checks)),
+                 file.path("validation", "export_validation.csv"), row.names = FALSE)
+cat("Exported", bundle$model_id, "and verified", nrow(x), "predictions. Maximum error vs archived predictions:", archive_error, "\n")

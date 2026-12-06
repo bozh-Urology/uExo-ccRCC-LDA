@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Research-use-only urinary extracellular-vesicle eight-feature LDA classifier for ccRCC.">
+  <meta name="description" content="Seven-protein urinary extracellular-vesicle LDA research classifier for ccRCC and healthy controls.">
   <title>uExo-ccRCC LDA</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -12,7 +12,7 @@
     <div class="wrap">
       <p class="eyebrow">RESEARCH-USE-ONLY CLASSIFIER</p>
       <h1>uExo-ccRCC LDA</h1>
-      <p class="subtitle">Urinary extracellular-vesicle proteomic early-detection classifier</p>
+      <p class="subtitle">Seven-protein urinary extracellular-vesicle classifier for ccRCC and healthy controls</p>
     </div>
   </header>
 
@@ -29,13 +29,13 @@
         </div>
         <p class="privacy">All calculations run in this browser. No values are uploaded or stored.</p>
       </div>
-      <p class="lead">Enter one finite <strong>log2 abundance</strong> value for each of the eight features. Do not log-transform again.</p>
+      <p class="lead">Enter one preprocessed <strong>log2 LFQ abundance</strong> for each of the seven proteins.</p>
 
       <fieldset class="preflight" id="preflight">
         <legend>Required compatibility checks</legend>
-        <label><input type="checkbox" data-check> I am entering the exact eight listed features, measured on a compatible urinary extracellular-vesicle proteomic workflow.</label>
+        <label><input type="checkbox" data-check> The seven listed proteins were measured using a compatible urinary extracellular-vesicle proteomic workflow.</label>
         <label><input type="checkbox" data-check> Values are already log2 transformed and have not been log2 transformed again here.</label>
-        <label><input type="checkbox" data-check> Values were batch-harmonized to the model-compatible pipeline before entry. The development matrix was ComBat-corrected; this page cannot perform ComBat from one sample.</label>
+        <label><input type="checkbox" data-check> The values are on the development matrix scale, after compatible batch adjustment and sample-wise MinDet preprocessing.</label>
       </fieldset>
 
       <form id="prediction-form" novalidate>
@@ -65,7 +65,7 @@
         </dl>
       </div>
       <div id="range-notice" class="range-notice"></div>
-      <p class="result-note">A class at the fixed 0.50 model threshold is shown only to reproduce the original classifier rule. It is not a clinical conclusion, and it does not replace external validation or clinical assessment.</p>
+      <p class="result-note">The model assigns ccRCC when the posterior meets or exceeds the threshold selected on development out-of-fold predictions.</p>
     </section>
 
     <section class="card" aria-labelledby="checks-title">
@@ -85,7 +85,7 @@
   </main>
 
   <footer class="site-footer"><div class="wrap">uExo-ccRCC LDA · Static browser implementation · Research use only</div></footer>
-  <script src="model/uExo_ccRCC_LDA_8_v1.js"></script>
-  <script src="app.js"></script>
+  <script src="model/uExo_ccRCC_LDA_7_v1.js"></script>
+  <script src="app.js?v=7-v1"></script>
 </body>
 </html>
