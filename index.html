@@ -9,16 +9,36 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="wrap">
-      <p class="eyebrow">RESEARCH-USE-ONLY CLASSIFIER</p>
-      <h1>uExo-ccRCC LDA</h1>
-      <p class="subtitle">Seven-protein urinary extracellular-vesicle classifier for ccRCC and healthy controls</p>
+    <div class="wrap header-layout">
+      <div>
+        <p class="eyebrow header-eyebrow">RESEARCH-USE-ONLY CLASSIFIER</p>
+        <h1>uExo-ccRCC LDA</h1>
+        <p class="subtitle">Seven-protein urinary extracellular-vesicle classifier for ccRCC and healthy controls</p>
+        <ul class="model-facts" aria-label="Model characteristics">
+          <li>7-protein panel</li>
+          <li>Binary LDA</li>
+        </ul>
+      </div>
+      <div class="header-note">
+        <svg class="folio-mark" viewBox="0 0 68 62" fill="none" aria-hidden="true" focusable="false">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 39 33 52 62 32M5 45l28 13 29-20"/>
+            <path d="M5 32 34 12l28 13-29 20Z" fill="#E4EDE3"/>
+            <path d="m12 30 23-15m-18 17 23-15m-18 17 23-15m-18 17 23-15" opacity=".55"/>
+            <path d="m37 30 5 2 10-7-5-2Z" fill="#FBF9F4"/>
+          </g>
+        </svg>
+        <p><span class="eyebrow">RESEARCH INTERFACE</span><span>Fixed model · Local calculation</span></p>
+      </div>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="warning" aria-label="Research use notice">
-      <strong>Not for clinical diagnosis.</strong> This is a research interface, not a medical device. It must not be used alone to diagnose, screen for, treat, or make patient-management decisions. The displayed value is a model posterior conditioned on the development dataset and its class priors; it is not a population disease risk.
+    <section class="warning research-notice" aria-label="Research use notice">
+      <svg class="notice-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9"/><path d="M12 10.5v6" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/>
+      </svg>
+      <p><strong>Not for clinical diagnosis.</strong> This is a research interface, not a medical device. It must not be used alone to diagnose, screen for, treat, or make patient-management decisions. The displayed value is a model posterior conditioned on the development dataset and its class priors; it is not a population disease risk.</p>
     </section>
 
     <section class="card" aria-labelledby="input-title">
@@ -27,25 +47,32 @@
           <p class="eyebrow">STEP 1</p>
           <h2 id="input-title">Enter model-compatible values</h2>
         </div>
-        <p class="privacy">All calculations run in this browser. No values are uploaded or stored.</p>
+        <p class="privacy">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
+          </svg>
+          <span>All calculations run in this browser. No values are uploaded or stored.</span>
+        </p>
       </div>
       <p class="lead">Enter one preprocessed <strong>log2 LFQ abundance</strong> for each of the seven proteins.</p>
 
-      <fieldset class="preflight" id="preflight">
-        <legend>Required compatibility checks</legend>
-        <label><input type="checkbox" data-check> The seven listed proteins were measured using a compatible urinary extracellular-vesicle proteomic workflow.</label>
-        <label><input type="checkbox" data-check> Values are already log2 transformed and have not been log2 transformed again here.</label>
-        <label><input type="checkbox" data-check> The values are on the development matrix scale, after compatible batch adjustment and sample-wise MinDet preprocessing.</label>
-      </fieldset>
+      <div class="input-workspace">
+        <fieldset class="preflight" id="preflight">
+          <legend>Required compatibility checks</legend>
+          <label><input type="checkbox" data-check> The seven listed proteins were measured using a compatible urinary extracellular-vesicle proteomic workflow.</label>
+          <label><input type="checkbox" data-check> Values are already log2 transformed and have not been log2 transformed again here.</label>
+          <label><input type="checkbox" data-check> The values are on the development matrix scale, after compatible batch adjustment and sample-wise MinDet preprocessing.</label>
+        </fieldset>
 
-      <form id="prediction-form" novalidate>
-        <div id="input-grid" class="input-grid" aria-live="polite"></div>
-        <div class="actions">
-          <button class="button primary" type="submit">Calculate model posterior</button>
-          <button class="button secondary" type="button" id="reset-button">Clear values</button>
-        </div>
-        <p id="form-message" class="form-message" role="alert"></p>
-      </form>
+        <form id="prediction-form" novalidate>
+          <div id="input-grid" class="input-grid" aria-live="polite"></div>
+          <div class="actions">
+            <button class="button primary" type="submit">Calculate model posterior</button>
+            <button class="button secondary" type="button" id="reset-button">Clear values</button>
+          </div>
+          <p id="form-message" class="form-message" role="alert"></p>
+        </form>
+      </div>
     </section>
 
     <section id="result-card" class="card result-card is-hidden" aria-live="polite" aria-labelledby="result-title">
@@ -72,10 +99,18 @@
       <p class="eyebrow">INPUT QUALITY CONTROL</p>
       <h2 id="checks-title">Reference-range check</h2>
       <p class="lead">Each value is standardized with the fixed training-set mean and SD. Inputs outside the observed training range are extrapolations and are visibly flagged; no missing-value imputation is used.</p>
-      <div class="table-scroll"><table id="range-table">
-        <thead><tr><th>Feature</th><th>Entered log2 value</th><th>Training mean ± SD</th><th>Observed training range</th><th>z score</th><th>Status</th></tr></thead>
-        <tbody></tbody>
-      </table></div>
+      <p class="table-hint">Scroll horizontally to view all six columns.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="checks-title">
+        <table id="range-table">
+          <thead>
+            <tr>
+              <th scope="col">Feature</th><th scope="col">Entered log2 value</th><th scope="col">Training mean ± SD</th>
+              <th scope="col">Observed training range</th><th scope="col">z score</th><th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
 
     <details class="card details-card">
