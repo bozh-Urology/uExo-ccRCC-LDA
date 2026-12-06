@@ -41,7 +41,7 @@ body {
   font: 1rem/1.6 var(--body-font);
 }
 
-h1, h2, p, fieldset, dl, dd { margin: 0; }
+h1, h2, p, dl, dd { margin: 0; }
 h1, h2 { overflow-wrap: break-word; }
 
 h1 {
@@ -97,20 +97,6 @@ main.wrap {
   gap: 40px;
 }
 
-.header-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.header-eyebrow::before {
-  content: "";
-  width: 24px;
-  height: 2px;
-  background: var(--teal);
-}
-
 .subtitle {
   max-width: 720px;
   margin-top: 12px;
@@ -157,7 +143,7 @@ main.wrap {
   font-size: .8125rem;
 }
 
-/* Use notice and missing-model warning */
+/* Missing-model warning */
 .warning {
   padding: 18px 20px;
   border: 1px solid #DAB5B1;
@@ -166,22 +152,6 @@ main.wrap {
   background: var(--danger-soft);
   color: var(--danger);
 }
-
-.research-notice {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-  border-color: #E5D6B7;
-  border-inline-start-color: var(--ochre);
-  background: #FCF6E9;
-  color: #504631;
-  font-size: .875rem;
-  line-height: 1.6;
-}
-
-.notice-icon { margin-top: 2px; color: var(--ochre); }
-.research-notice strong { color: #40351F; font-weight: 700; }
 
 /* Shared panels */
 .card {
@@ -203,83 +173,21 @@ main.wrap {
 .lead strong { color: var(--ink); font-weight: 650; }
 
 /* Input workspace */
-.section-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 274px);
-  align-items: center;
-  gap: 24px;
-}
-
-.privacy {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  color: var(--muted);
-  font-size: .8125rem;
-  line-height: 1.5;
-}
-
-.privacy svg { margin-top: 2px; color: var(--teal-dark); }
-
-.input-workspace {
-  display: grid;
-  grid-template-columns: minmax(260px, .8fr) minmax(0, 1.8fr);
-  align-items: start;
-  gap: 28px;
+#prediction-form {
+  min-width: 0;
   margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
 
-#prediction-form, .input-grid, .input-row > span { min-width: 0; }
+.input-grid, .input-row > span { min-width: 0; }
 .input-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-/* Compatibility and abundance fields */
-.preflight {
-  min-width: 0;
-  padding: 18px 20px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-}
-
-.preflight legend {
-  float: left;
-  width: 100%;
-  padding: 0 0 6px;
-  font-size: .875rem;
-  font-weight: 700;
-}
-
-.preflight label {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding-block: 12px;
-  color: var(--muted);
-  font-size: .8125rem;
-  line-height: 1.6;
-  cursor: pointer;
-}
-
-.preflight label:first-of-type { clear: both; }
-.preflight label + label { border-top: 1px solid var(--line); }
-.preflight label:hover { background: #F5F3EB; }
-
-.preflight input {
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  accent-color: var(--teal);
-  cursor: pointer;
-}
-
+/* Abundance fields */
 .input-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -561,7 +469,6 @@ main.wrap {
 @media (max-width: 980px) {
   .header-layout { grid-template-columns: minmax(0, 1fr); }
   .header-note { display: none; }
-  .input-workspace { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .table-hint { display: block; margin-top: 12px; color: var(--muted); font-size: .75rem; }
   .table-hint + .table-scroll { margin-top: 8px; }
 }
@@ -572,11 +479,8 @@ main.wrap {
   h1 { font-size: clamp(2.25rem, 9vw, 2.625rem); }
   .subtitle { font-size: 1rem; }
   main.wrap { padding-block: 20px 32px; }
-  .research-notice { gap: 8px; padding: 16px; font-size: .8125rem; }
-  .section-heading, .input-grid, .result-layout, .details-content dl { grid-template-columns: minmax(0, 1fr); }
-  .section-heading { gap: 12px; }
-  .input-workspace { margin-top: 20px; padding-top: 20px; }
-  .preflight { padding-inline: 16px; }
+  .input-grid, .result-layout, .details-content dl { grid-template-columns: minmax(0, 1fr); }
+  #prediction-form { margin-top: 20px; padding-top: 20px; }
   .result-layout { gap: 20px; }
   .probability { font-size: clamp(3.375rem, 13vw, 4rem); }
 }
